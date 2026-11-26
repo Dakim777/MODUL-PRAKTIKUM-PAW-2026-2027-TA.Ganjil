@@ -447,7 +447,7 @@ pip install -e ".[testing]"`}</CodeBlock>
                 Buka sidebar file explorer di VS Code Anda. Pastikan folder <code>pyramid_mahasiswa/pyramid_mahasiswa/models</code>, <code>views</code>, dan file <code>development.ini</code> terlihat jelas. Periksa terminal: perintah <code>pip list</code> kini harus menampilkan baris:
               </p>
               <pre style={{ margin: "0.25rem 0", color: "#10b981", fontFamily: "monospace" }}>
-{`pyramid-mahasiswa 0.0 /path/to/pyramid_mahasiswa/pyramid_mahasiswa (editable)`}
+                {`pyramid-mahasiswa 0.0 /path/to/pyramid_mahasiswa/pyramid_mahasiswa (editable)`}
               </pre>
             </div>
           )}
@@ -748,7 +748,7 @@ if __name__ == '__main__':
           {codeOutput(
             <div>
               <pre style={{ margin: 0, color: "#10b981", fontFamily: "monospace" }}>
-{`INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+                {`INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
 INFO  [alembic.runtime.migration] Will assume transactional DDL.
 INFO  [alembic.autogenerate.compare] Detected added table 'mahasiswa'
   Generating /path/to/pyramid_mahasiswa/alembic/versions/20261112_create_mahasiswa_table.py ...  done`}
@@ -767,7 +767,7 @@ INFO  [alembic.autogenerate.compare] Detected added table 'mahasiswa'
           {codeOutput(
             <div>
               <pre style={{ margin: 0, color: "#10b981", fontFamily: "monospace" }}>
-{`INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+                {`INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
 INFO  [alembic.runtime.migration] Will assume transactional DDL.
 INFO  [alembic.runtime.migration] Running upgrade  -> 4a9f3b8c2d1e, create mahasiswa table`}
               </pre>
@@ -1057,7 +1057,7 @@ def mahasiswa_delete(request):
           {codeOutput(
             <div>
               <pre style={{ margin: 0, color: "#10b981", fontFamily: "monospace" }}>
-{`Starting subprocess with file monitor
+                {`Starting subprocess with file monitor
 Starting server in PID 65432.
 2026-11-12 15:30:00,123 INFO  [waitress:305][MainThread] Serving on http://localhost:6543
 2026-11-12 15:30:00,124 INFO  [waitress:305][MainThread] Serving on http://127.0.0.1:6543`}
@@ -1080,7 +1080,7 @@ Starting server in PID 65432.
           {codeOutput(
             <div>
               <pre style={{ margin: 0, color: "#10b981", fontFamily: "monospace" }}>
-{`{
+                {`{
   "mahasiswas": [
     {
       "id": 1,
@@ -1110,7 +1110,7 @@ Starting server in PID 65432.
           {codeOutput(
             <div>
               <pre style={{ margin: 0, color: "#10b981", fontFamily: "monospace" }}>
-{`{
+                {`{
   "mahasiswa": {
     "id": 1,
     "nim": "12345",
@@ -1142,7 +1142,7 @@ curl -X POST http://localhost:6543/api/mahasiswa \\
           {codeOutput(
             <div>
               <pre style={{ margin: 0, color: "#10b981", fontFamily: "monospace" }}>
-{`{
+                {`{
   "success": true,
   "mahasiswa": {
     "id": 3,
@@ -1166,7 +1166,7 @@ curl -X POST http://localhost:6543/api/mahasiswa \\
           {codeOutput(
             <div>
               <pre style={{ margin: 0, color: "#ef4444", fontFamily: "monospace" }}>
-{`{"error": "Field nim wajib diisi!"}`}
+                {`{"error": "Field nim wajib diisi!"}`}
               </pre>
             </div>
           )}
@@ -1182,7 +1182,7 @@ curl -X POST http://localhost:6543/api/mahasiswa \\
           {codeOutput(
             <div>
               <pre style={{ margin: 0, color: "#10b981", fontFamily: "monospace" }}>
-{`{
+                {`{
   "success": true,
   "mahasiswa": {
     "id": 1,
@@ -1203,7 +1203,7 @@ curl -X POST http://localhost:6543/api/mahasiswa \\
           {codeOutput(
             <div>
               <pre style={{ margin: 0, color: "#10b981", fontFamily: "monospace" }}>
-{`{
+                {`{
   "success": true,
   "message": "Mahasiswa dengan ID 3 berhasil dihapus"
 }`}
@@ -1218,7 +1218,7 @@ curl -X POST http://localhost:6543/api/mahasiswa \\
           {codeOutput(
             <div>
               <pre style={{ margin: 0, color: "#ef4444", fontFamily: "monospace" }}>
-{`{"error": "Mahasiswa dengan ID 3 tidak ditemukan"}`}
+                {`{"error": "Mahasiswa dengan ID 3 tidak ditemukan"}`}
               </pre>
             </div>
           )}
