@@ -77,7 +77,11 @@ export default function HomePage() {
               <path d="M5.5 8.5l2 2 3-4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
             <strong>{tersedia} modul</strong>
-            <span>tersedia · {daftarPertemuan.length - tersedia} segera hadir</span>
+            <span>
+              {daftarPertemuan.length - tersedia > 0
+                ? `tersedia · ${daftarPertemuan.length - tersedia} segera hadir`
+                : "tersedia · seluruh materi lengkap"}
+            </span>
           </div>
           <div className="hero-meta-item">
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
@@ -158,10 +162,9 @@ export default function HomePage() {
           </svg>
           <div className="callout-body">
             <p>
-              Modul Pertemuan 1 sampai 4 sudah tersedia dan siap dipelajari. Modul
-              pertemuan berikutnya (Pertemuan 5–7) saat ini masih dikunci dan
-              akan dibuka bertahap sesuai jadwal praktikum. Klik kartu pertemuan
-              atau gunakan menu sidebar untuk mulai belajar.
+              Seluruh modul Pertemuan 1 sampai {daftarPertemuan.length} kini
+              sudah tersedia dan siap dipelajari. Klik kartu pertemuan atau
+              gunakan menu sidebar untuk mulai praktikum.
             </p>
           </div>
         </div>
