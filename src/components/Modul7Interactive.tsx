@@ -304,6 +304,72 @@ export function OsCommandTabs({
   );
 }
 
+export function OsSetupTabs({
+  groupId,
+  tabs,
+}: {
+  groupId: string;
+  tabs: {
+    id: string;
+    label: string;
+    content: React.ReactNode;
+  }[];
+}) {
+  const [active, setActive] = useState<string>(tabs[0]?.id ?? "");
+  const current = tabs.find((t) => t.id === active) ?? tabs[0];
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const idx = tabs.findIndex((t) => t.id === active);
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      setActive(tabs[(idx + 1) % tabs.length].id);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      setActive(tabs[(idx - 1 + tabs.length) % tabs.length].id);
+    }
+  };
+
+  if (!current) return null;
+
+  return (
+    <div className="m7-os-tabs">
+      <div
+        className="m7-os-tablist"
+        role="tablist"
+        aria-label="Pilih panduan instalasi berdasarkan sistem operasi"
+        onKeyDown={handleKeyDown}
+      >
+        {tabs.map((tab) => {
+          const isSelected = tab.id === current.id;
+          return (
+            <button
+              key={tab.id}
+              id={`${groupId}-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              aria-controls={`${groupId}-panel-${tab.id}`}
+              tabIndex={isSelected ? 0 : -1}
+              onClick={() => setActive(tab.id)}
+              className={`m7-os-tab-btn${isSelected ? " active" : ""}`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+      <div
+        id={`${groupId}-panel-${current.id}`}
+        role="tabpanel"
+        aria-labelledby={`${groupId}-tab-${current.id}`}
+        className="m7-setup-panel"
+      >
+        {current.content}
+      </div>
+    </div>
+  );
+}
+
 export function BonusReactCollapsible({
   children,
 }: {

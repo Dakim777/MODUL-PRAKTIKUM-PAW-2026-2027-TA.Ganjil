@@ -5,6 +5,7 @@ import {
   Modul7ProgressProvider,
   Modul7ProgressSummary,
   OsCommandTabs,
+  OsSetupTabs,
   StepHeader,
 } from "@/components/Modul7Interactive";
 
@@ -212,16 +213,279 @@ export default function Pertemuan7({ subId }: { subId?: string }) {
 
       {showSection("alat-bahan") && (
         <section id="alat-bahan">
-          <h2>Alat, Bahan &amp; Dependensi</h2>
-          <p>Pastikan perangkat dan alat bantu berikut sudah tersedia di komputer Anda sebelum memulai langkah praktikum:</p>
-          <ul>
-            <li><strong>Python 3.9+</strong> (disarankan Python 3.10 sampai 3.13) sebagai runtime backend.</li>
-            <li><strong>PostgreSQL 12+</strong> (instalasi lokal atau melalui Docker container).</li>
-            <li><strong>Code Editor:</strong> VS Code lengkap dengan ekstensi Python dan PostgreSQL.</li>
-            <li><strong>Terminal / CLI:</strong> Terminal (macOS/Linux) atau PowerShell/CMD (Windows).</li>
-            <li><strong>Git</strong> untuk pengelolaan versi dan repositori pengumpulan.</li>
-            <li><strong>HTTP Client:</strong> cURL, Postman, atau Insomnia untuk menguji endpoint REST API.</li>
-          </ul>
+          <h2>Alat, Bahan &amp; Panduan Instalasi Persiapan</h2>
+          <p>
+            Sebelum memulai Langkah 1, pastikan seluruh perangkat lunak inti berikut sudah terpasang sesuai versi yang disarankan agar tidak terjadi error kompatibilitas di tengah praktikum:
+          </p>
+
+          <div className="m7-table-wrapper">
+            <table className="m7-table">
+              <thead>
+                <tr>
+                  <th>Perangkat / Tool</th>
+                  <th>Versi Disarankan</th>
+                  <th>Status</th>
+                  <th>Fungsi di Modul 7</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Python</strong></td>
+                  <td><code>3.10</code> sampai <code>3.13</code> (min. 3.9)</td>
+                  <td>Wajib</td>
+                  <td>Runtime backend Pyramid, SQLAlchemy 2.0, Alembic, Marshmallow, dan <code>pytest</code>.</td>
+                </tr>
+                <tr>
+                  <td><strong>PostgreSQL</strong> (atau <strong>Docker</strong>)</td>
+                  <td>PostgreSQL <code>15</code> / <code>16</code> / <code>17</code> (min. 12)</td>
+                  <td>Wajib (pilih salah satu)</td>
+                  <td>Server database relasional untuk menyimpan tabel <code>products</code>.</td>
+                </tr>
+                <tr>
+                  <td><strong>Git</strong></td>
+                  <td>Versi terbaru</td>
+                  <td>Wajib</td>
+                  <td>Dibutuhkan oleh <code>cookiecutter</code> untuk mengunduh template Pyramid dari GitHub dan push tugas.</td>
+                </tr>
+                <tr>
+                  <td><strong>VS Code</strong></td>
+                  <td>Versi terbaru</td>
+                  <td>Wajib</td>
+                  <td>Code editor dengan ekstensi <em>Python</em> (Microsoft) dan <em>PostgreSQL</em>.</td>
+                </tr>
+                <tr>
+                  <td><strong>Node.js (npm)</strong></td>
+                  <td><code>20 LTS</code> atau <code>22 LTS</code></td>
+                  <td>Opsional (Bonus React)</td>
+                  <td>Menjalankan frontend React + Vite + Tailwind CSS v4.</td>
+                </tr>
+                <tr>
+                  <td><strong>Postman / Insomnia</strong></td>
+                  <td>Versi terbaru</td>
+                  <td>Opsional</td>
+                  <td>Alternatif visual selain <code>curl</code> / <code>Invoke-RestMethod</code> untuk menguji REST API.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Panduan Instalasi per Sistem Operasi</h3>
+          <p>
+            Pilih sistem operasi perangkat Anda di bawah ini. Anda bisa memilih jalur <strong>instalasi via Website (GUI)</strong> maupun jalur cepat <strong>via Terminal (CLI)</strong>:
+          </p>
+
+          <OsSetupTabs
+            groupId="setup-os-guide"
+            tabs={[
+              {
+                id: "macos",
+                label: "macOS",
+                content: (
+                  <div>
+                    <h4>Opsi A: Instalasi via Website (Installer GUI)</h4>
+                    <ul>
+                      <li>
+                        <strong>Python 3.12 / 3.13:</strong> Unduh installer <code>.pkg</code> resmi di{" "}
+                        <a href="https://www.python.org/downloads/macos/" target="_blank" rel="noopener noreferrer">
+                          python.org/downloads/macos
+                        </a>{" "}
+                        lalu ikuti wizard instalasi sampai selesai.
+                      </li>
+                      <li>
+                        <strong>PostgreSQL 15/16/17:</strong> Unduh{" "}
+                        <a href="https://postgresapp.com/" target="_blank" rel="noopener noreferrer">
+                          Postgres.app
+                        </a>{" "}
+                        (paling praktis di macOS, cukup klik <em>Initialize</em> lalu ikuti petunjuk PATH untuk <code>psql</code>), <strong>atau</strong> gunakan{" "}
+                        <a href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener noreferrer">
+                          Docker Desktop
+                        </a>{" "}
+                        jika ingin menjalankan PostgreSQL lewat container.
+                      </li>
+                      <li>
+                        <strong>VS Code &amp; Postman:</strong> Unduh di{" "}
+                        <a href="https://code.visualstudio.com/" target="_blank" rel="noopener noreferrer">
+                          code.visualstudio.com
+                        </a>{" "}
+                        dan{" "}
+                        <a href="https://www.postman.com/downloads/" target="_blank" rel="noopener noreferrer">
+                          postman.com/downloads
+                        </a>{" "}
+                        (opsional).
+                      </li>
+                      <li>
+                        <strong>Node.js 22 LTS (khusus Bonus React):</strong> Unduh installer LTS di{" "}
+                        <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">
+                          nodejs.org
+                        </a>.
+                      </li>
+                    </ul>
+
+                    <h4>Opsi B: Instalasi Cepat via Terminal (Homebrew)</h4>
+                    <p>
+                      Jika sudah memasang <a href="https://brew.sh/" target="_blank" rel="noopener noreferrer">Homebrew</a>, seluruh kebutuhan inti bisa dipasang sekaligus lewat Terminal:
+                    </p>
+                    <CodeBlock language="bash" filename="Terminal (macOS - Homebrew)">{`# 1. Pasang Git, Python 3.12, dan PostgreSQL 16
+brew install git python@3.12 postgresql@16
+
+# 2. (Opsional untuk Bonus React) Pasang Node.js 22 LTS
+brew install node@22
+
+# 3. Jalankan service PostgreSQL 16
+brew services start postgresql@16
+
+# 4. Pastikan role 'postgres' tersedia dengan password 'postgres'
+psql postgres -c "CREATE ROLE postgres WITH SUPERUSER LOGIN PASSWORD 'postgres';"`}</CodeBlock>
+                    <p className="m7-os-note">
+                      Catatan: Jika perintah <code>psql</code> belum dikenali setelah <code>brew install postgresql@16</code>, tambahkan PATH PostgreSQL sesuai instruksi yang ditampilkan Homebrew di akhir instalasi (biasanya <code>export PATH=&quot;/opt/homebrew/opt/postgresql@16/bin:$PATH&quot;</code> di <code>~/.zshrc</code>).
+                    </p>
+                  </div>
+                ),
+              },
+              {
+                id: "linux",
+                label: "Linux (Ubuntu / Debian)",
+                content: (
+                  <div>
+                    <h4>Opsi A: Instalasi via Terminal (APT, Direkomendasikan)</h4>
+                    <p>
+                      Di Ubuntu/Debian, paket <code>python3-venv</code> wajib dipasang secara terpisah agar perintah <code>python3 -m venv venv</code> tidak gagal:
+                    </p>
+                    <CodeBlock language="bash" filename="Terminal (Ubuntu / Debian)">{`# 1. Perbarui indeks paket dan pasang Python, venv, pip, Git, cURL, serta PostgreSQL
+sudo apt update
+sudo apt install -y python3 python3-venv python3-pip git curl postgresql postgresql-contrib
+
+# 2. Aktifkan service PostgreSQL
+sudo systemctl enable --now postgresql
+
+# 3. Set password user 'postgres' menjadi 'postgres' agar cocok dengan .env
+sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+
+# 4. (Opsional untuk Bonus React) Pasang Node.js 22 LTS via NodeSource
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs`}</CodeBlock>
+
+                    <h4>Opsi B: Instalasi via Website (GUI / Package)</h4>
+                    <ul>
+                      <li>
+                        <strong>VS Code:</strong> Unduh paket <code>.deb</code> (Ubuntu/Debian) atau <code>.rpm</code> (Fedora) di{" "}
+                        <a href="https://code.visualstudio.com/" target="_blank" rel="noopener noreferrer">
+                          code.visualstudio.com
+                        </a>.
+                      </li>
+                      <li>
+                        <strong>Docker Engine (alternatif PostgreSQL lokal):</strong> Ikuti panduan resmi di{" "}
+                        <a href="https://docs.docker.com/engine/install/" target="_blank" rel="noopener noreferrer">
+                          docs.docker.com/engine/install
+                        </a>.
+                      </li>
+                      <li>
+                        <strong>Postman / Insomnia (opsional):</strong> Unduh di{" "}
+                        <a href="https://www.postman.com/downloads/" target="_blank" rel="noopener noreferrer">
+                          postman.com/downloads
+                        </a>.
+                      </li>
+                    </ul>
+                    <p className="m7-os-note">
+                      Catatan untuk distro lain (Fedora/Arch): gunakan <code>dnf</code> atau <code>pacman</code> dengan nama paket setara (<code>python3</code>, <code>git</code>, <code>postgresql-server</code>).
+                    </p>
+                  </div>
+                ),
+              },
+              {
+                id: "windows",
+                label: "Windows 10 / 11",
+                content: (
+                  <div>
+                    <h4>Opsi A: Instalasi via Website (Installer .exe, Paling Mudah)</h4>
+                    <ul>
+                      <li>
+                        <strong>Python 3.12 / 3.13:</strong> Unduh di{" "}
+                        <a href="https://www.python.org/downloads/windows/" target="_blank" rel="noopener noreferrer">
+                          python.org/downloads/windows
+                        </a>. Saat installer terbuka, <strong>WAJIB centang kotak &quot;Add python.exe to PATH&quot;</strong> sebelum klik <em>Install Now</em>.
+                      </li>
+                      <li>
+                        <strong>PostgreSQL 15/16/17:</strong> Unduh installer EDB di{" "}
+                        <a href="https://www.postgresql.org/download/windows/" target="_blank" rel="noopener noreferrer">
+                          postgresql.org/download/windows
+                        </a>. Saat instalasi, catat password superuser <code>postgres</code> (disarankan isi <code>postgres</code> agar sesuai <code>.env</code>) dan biarkan port default <code>5432</code>. Alternatif lain: pasang{" "}
+                        <a href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener noreferrer">
+                          Docker Desktop
+                        </a>.
+                      </li>
+                      <li>
+                        <strong>Git for Windows:</strong> Unduh di{" "}
+                        <a href="https://git-scm.com/download/win" target="_blank" rel="noopener noreferrer">
+                          git-scm.com/download/win
+                        </a>{" "}
+                        (klik <em>Next</em> dengan opsi default agar <code>git</code> masuk PATH).
+                      </li>
+                      <li>
+                        <strong>VS Code &amp; Node.js 22 LTS (Bonus React):</strong> Unduh di{" "}
+                        <a href="https://code.visualstudio.com/" target="_blank" rel="noopener noreferrer">
+                          code.visualstudio.com
+                        </a>{" "}
+                        dan{" "}
+                        <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">
+                          nodejs.org
+                        </a>.
+                      </li>
+                    </ul>
+
+                    <h4>Opsi B: Instalasi Cepat via Terminal PowerShell (winget)</h4>
+                    <p>Buka <strong>PowerShell</strong> lalu jalankan perintah berikut (tutup dan buka ulang PowerShell setelah selesai agar PATH terbaca):</p>
+                    <CodeBlock language="bash" filename="PowerShell (Windows - winget)">{`# 1. Pasang Python 3.12, Git, dan VS Code
+winget install -e --id Python.Python.3.12
+winget install -e --id Git.Git
+winget install -e --id Microsoft.VisualStudioCode
+
+# 2. Pasang PostgreSQL 16 (atau pilih Docker.DockerDesktop jika memakai container)
+winget install -e --id PostgreSQL.PostgreSQL.16
+
+# 3. (Opsional untuk Bonus React) Pasang Node.js LTS
+winget install -e --id OpenJS.NodeJS.LTS`}</CodeBlock>
+                    <p className="m7-os-note">
+                      Catatan PATH <code>psql</code> di Windows: jika <code>psql --version</code> belum dikenali setelah instalasi PostgreSQL, tambahkan <code>C:\Program Files\PostgreSQL\16\bin</code> (sesuaikan nomor versi) ke <em>Environment Variables &gt; Path</em> lalu buka ulang PowerShell.
+                    </p>
+                  </div>
+                ),
+              },
+            ]}
+          />
+
+          {calloutCheckpoint(
+            "Persiapan",
+            "Verifikasi Seluruh Perangkat Lunak Sebelum Mulai Praktikum",
+            <div>
+              <p>Buka jendela terminal baru setelah selesai instalasi, lalu pastikan seluruh perintah berikut menampilkan nomor versi tanpa error:</p>
+              <OsCommandTabs
+                groupId="step-0-verify"
+                tabs={[
+                  {
+                    id: "unix",
+                    label: "macOS / Linux",
+                    filename: "Terminal (macOS/Linux)",
+                    code: `python3 --version   # Target: Python 3.10.x - 3.13.x
+pip3 --version
+git --version
+psql --version      # Atau jalankan: docker --version
+node --version      # Opsional (Bonus React), target: v20.x / v22.x`,
+                  },
+                  {
+                    id: "windows",
+                    label: "Windows (PowerShell / CMD)",
+                    filename: "PowerShell (Windows)",
+                    code: `python --version    # Target: Python 3.10.x - 3.13.x
+pip --version
+git --version
+psql --version      # Atau jalankan: docker --version
+node --version      # Opsional (Bonus React), target: v20.x / v22.x`,
+                  },
+                ]}
+              />
+            </div>
+          )}
 
           <h3>Daftar Dependensi Proyek</h3>
           <p>Berikut daftar paket beserta rentang versi yang kompatibel dengan Python 3.9 sampai 3.13 pada proyek backend Modul 7:</p>
