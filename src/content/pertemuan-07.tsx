@@ -215,7 +215,7 @@ export default function Pertemuan7({ subId }: { subId?: string }) {
           <h2>Alat, Bahan &amp; Dependensi</h2>
           <p>Pastikan perangkat dan alat bantu berikut sudah tersedia di komputer Anda sebelum memulai langkah praktikum:</p>
           <ul>
-            <li><strong>Python 3.8+</strong> sebagai runtime backend.</li>
+            <li><strong>Python 3.9+</strong> (disarankan Python 3.10 sampai 3.13) sebagai runtime backend.</li>
             <li><strong>PostgreSQL 12+</strong> (instalasi lokal atau melalui Docker container).</li>
             <li><strong>Code Editor:</strong> VS Code lengkap dengan ekstensi Python dan PostgreSQL.</li>
             <li><strong>Terminal / CLI:</strong> Terminal (macOS/Linux) atau PowerShell/CMD (Windows).</li>
@@ -224,29 +224,26 @@ export default function Pertemuan7({ subId }: { subId?: string }) {
           </ul>
 
           <h3>Daftar Dependensi Proyek</h3>
-          <p>Berikut daftar paket beserta versi acuan yang digunakan pada proyek backend Modul 7:</p>
+          <p>Berikut daftar paket beserta rentang versi yang kompatibel dengan Python 3.9 sampai 3.13 pada proyek backend Modul 7:</p>
           <CodeBlock language="ini" filename="requirements.txt">{`# Web Framework
-pyramid==2.0.1
-pyramid-debugtoolbar==4.9
-waitress==2.1.2
+pyramid>=2.0.2
+pyramid-debugtoolbar>=4.12
+waitress>=3.0.0
 
 # Database
-sqlalchemy==2.0.4
-psycopg2-binary==2.9.5
-alembic==1.9.4
+sqlalchemy>=2.0.31
+psycopg2-binary>=2.9.10
+alembic>=1.13.0
 
 # Schema Validation
-marshmallow==3.19.0
-pyramid-marshmallow==0.1.0
+marshmallow>=3.19.0,<4.0.0
 
 # Development Tools
-pytest==7.2.1
-webtest==3.0.0
-pyramid-ipython==0.2.1
+pytest>=7.4.0
+webtest>=3.0.0
 
 # Utility
-python-dotenv==1.0.0
-pydantic==1.10.5`}</CodeBlock>
+python-dotenv>=1.0.0`}</CodeBlock>
         </section>
       )}
 
@@ -367,15 +364,15 @@ pip install cookiecutter`,
           <CodeBlock language="bash" filename="Terminal">{`cd products_api
 pip install -e ".[testing]"
 
-# Instal paket tambahan yang dibutuhkan
-pip install psycopg2-binary python-dotenv marshmallow pyramid-marshmallow pydantic`}</CodeBlock>
+# Instal paket tambahan yang kompatibel dengan Python 3.9 - 3.13
+pip install "sqlalchemy>=2.0.31" "psycopg2-binary>=2.9.10" python-dotenv "marshmallow>=3.19.0,<4.0.0"`}</CodeBlock>
 
           {stepRecap(
             "Langkah 1: Persiapan Lingkungan",
             <ul style={{ margin: "0.25rem 0 0 1rem" }}>
               <li>Membuat ruang kerja proyek terisolasi menggunakan Python <code>venv</code> agar pustaka tidak bentrok dengan paket global.</li>
               <li>Men-generate struktur proyek Pyramid ber-backend SQLAlchemy dan Alembic melalui <code>cookiecutter</code> dengan nama paket aman <code>products_api</code>.</li>
-              <li>Mendaftarkan proyek dalam mode editable (<code>pip install -e &quot;.[testing]&quot;</code>) serta memasang driver PostgreSQL (<code>psycopg2-binary</code>), pembaca file <code>.env</code> (<code>python-dotenv</code>), dan pustaka validasi (<code>marshmallow</code>, <code>pyramid-marshmallow</code>).</li>
+              <li>Mendaftarkan proyek dalam mode editable (<code>pip install -e &quot;.[testing]&quot;</code>) serta memasang SQLAlchemy, driver PostgreSQL (<code>psycopg2-binary</code>), pembaca file <code>.env</code> (<code>python-dotenv</code>), dan pustaka validasi <code>marshmallow</code> versi 3.</li>
             </ul>
           )}
         </section>
@@ -403,14 +400,12 @@ DEBUG=true`}</CodeBlock>
 
           <h4>2.2 Memperbarui Entry Point <code>products_api/__init__.py</code></h4>
           <p>
-            Ganti isi <code>products_api/__init__.py</code> agar membaca URL PostgreSQL dari <code>.env</code>, mengaktifkan <code>pyramid_marshmallow</code>, serta memasang penanganan CORS untuk <em>preflight</em> <code>OPTIONS</code> dan setiap HTTP response (<code>NewResponse</code>):
+            Ganti isi <code>products_api/__init__.py</code> agar membaca URL PostgreSQL dari <code>.env</code> melalui helper aman <code>get_database_url()</code> (tanpa menimpa database SQLite in-memory milik <code>pytest</code>), serta memasang penanganan CORS untuk <em>preflight</em> <code>OPTIONS</code> dan setiap HTTP response (<code>NewResponse</code>). Handler <code>OPTIONS</code> akan ditemukan otomatis oleh <code>config.scan()</code> setelah <code>views/cors.py</code> dibuat pada Langkah 7:
           </p>
-          <CodeBlock language="python" filename="products_api/__init__.py">{`import os
-from pyramid.config import Configurator
+          <CodeBlock language="python" filename="products_api/__init__.py">{`from pyramid.config import Configurator
 from pyramid.events import NewResponse
 from pyramid.renderers import JSON
-from dotenv import load_dotenv
-from .views.cors import cors_options_view
+from .models import get_database_url
 
 
 def add_cors_headers_response_callback(event):
@@ -425,28 +420,15 @@ def add_cors_headers_response_callback(event):
 
 def main(global_config, **settings):
     """This function returns a Pyramid WSGI application."""
-    load_dotenv()
-
-    # Override sqlalchemy.url dari file .env
-    settings['sqlalchemy.url'] = (
-        f"postgresql://{os.getenv('DB_USER')}:{os.getenv('DB_PASSWORD')}"
-        f"@{os.getenv('DB_HOST')}:{os.getenv('DB_PORT')}/{os.getenv('DB_NAME')}"
-    )
+    # Pertahankan SQLite in-memory saat pytest menjalankan testing.ini
+    if not str(settings.get('sqlalchemy.url', '')).startswith('sqlite:///:memory:'):
+        settings['sqlalchemy.url'] = get_database_url()
 
     with Configurator(settings=settings) as config:
         # Konfigurasi JSON renderer dan CORS
         config.add_renderer('json', JSON(indent=4))
         config.add_subscriber(add_cors_headers_response_callback, NewResponse)
         config.add_route('cors', '/{path:.*}', request_method='OPTIONS')
-        config.add_view(cors_options_view, route_name='cors', renderer='json')
-
-        # Konfigurasi Marshmallow
-        config.include('pyramid_marshmallow')
-        config.add_settings({
-            'marshmallow': {
-                'strict': True
-            }
-        })
 
         # Konfigurasi model, template, dan routes
         config.include('.models')
@@ -458,38 +440,86 @@ def main(global_config, **settings):
 
           <h4>2.3 Membuat Database PostgreSQL</h4>
           <p>
-            Buat database <code>products_api_db</code> melalui terminal <code>psql</code> (jika PostgreSQL sudah terpasang lokal) atau jalankan container PostgreSQL menggunakan Docker:
+            Buat database <code>products_api_db</code> melalui terminal <code>psql</code> (jika PostgreSQL sudah terpasang lokal) atau jalankan container PostgreSQL menggunakan Docker. Pilih tab sesuai sistem operasi Anda:
           </p>
-          <CodeBlock language="bash" filename="Terminal (psql / Docker)">{`# 1. Via Terminal psql
-psql -U postgres
+          <OsCommandTabs
+            groupId="step-2-postgres"
+            tabs={[
+              {
+                id: "unix",
+                label: "macOS / Linux",
+                filename: "Terminal (macOS/Linux)",
+                code: `# 1. Via Terminal psql (PostgreSQL lokal)
+# Linux (Ubuntu/Debian): gunakan "sudo -u postgres psql" jika kena error peer auth
+# macOS (Homebrew/Postgres.app): jika role postgres belum ada, jalankan "psql postgres" dulu
+psql -U postgres -h localhost
 CREATE DATABASE products_api_db;
 \\l
 \\q
 
-# 2. Alternatif menggunakan Docker
+# 2. Alternatif menggunakan Docker (direkomendasikan agar seragam lintas OS)
 docker run --name pg-products-api \\
   -e POSTGRES_USER=postgres \\
   -e POSTGRES_PASSWORD=postgres \\
   -e POSTGRES_DB=products_api_db \\
-  -p 5432:5432 -d postgres:15`}</CodeBlock>
+  -p 5432:5432 -d postgres:15`,
+                note: "Di macOS jika muncul error 'role \"postgres\" does not exist', masuk lewat 'psql postgres' lalu jalankan: CREATE ROLE postgres WITH SUPERUSER LOGIN PASSWORD 'postgres';",
+              },
+              {
+                id: "windows",
+                label: "Windows (PowerShell / CMD)",
+                filename: "Terminal (Windows)",
+                code: `# 1. Via Terminal psql (pastikan bin PostgreSQL ada di PATH)
+psql -U postgres -h localhost
+CREATE DATABASE products_api_db;
+\\l
+\\q
+
+# 2. Alternatif menggunakan Docker (satu baris, aman di PowerShell maupun CMD)
+docker run --name pg-products-api -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=products_api_db -p 5432:5432 -d postgres:15`,
+                note: "Gunakan Docker satu baris tanpa backslash (\\) agar tidak error sintaks di PowerShell maupun Command Prompt.",
+              },
+            ]}
+          />
 
           <h4>2.4 Mengonfigurasi <code>products_api/alembic/env.py</code></h4>
           <p>
-            Agar Alembic memakai kredensial PostgreSQL dari <code>.env</code> (bukan SQLite bawaan template), buka <code>products_api/alembic/env.py</code> lalu tambahkan kode berikut di bagian import atas dan sebelum fungsi <code>run_migrations_offline()</code>. Pastikan juga baris <code>sqlalchemy.url</code> pada <code>development.ini</code> dikosongkan atau diarahkan ke PostgreSQL agar fallback <code>.env</code> aktif:
+            Template bawaan <code>pyramid-cookiecutter-starter</code> membaca pengaturan database dari <code>get_appsettings(config.config_file_name)</code> di dalam <code>run_migrations_online()</code>. Perbarui <code>products_api/alembic/env.py</code> agar menimpa <code>settings[&apos;sqlalchemy.url&apos;]</code> langsung menggunakan <code>get_database_url()</code> dari <code>.env</code>:
           </p>
-          <CodeBlock language="python" filename="products_api/alembic/env.py">{`# Tambahkan di bagian import atas
-import os
-from dotenv import load_dotenv
+          <CodeBlock language="python" filename="products_api/alembic/env.py">{`from alembic import context
+from pyramid.paster import get_appsettings, setup_logging
+from sqlalchemy import engine_from_config
 
-# Tambahkan sebelum run_migrations_offline()
-load_dotenv()
-url = config.get_main_option("sqlalchemy.url")
-if not url:
-    url = (
-        f"postgresql://{os.getenv('DB_USER')}:{os.getenv('DB_PASSWORD')}"
-        f"@{os.getenv('DB_HOST')}:{os.getenv('DB_PORT')}/{os.getenv('DB_NAME')}"
-    )
-    config.set_main_option("sqlalchemy.url", url)`}</CodeBlock>
+from products_api.models import get_database_url
+from products_api.models.meta import Base
+
+config = context.config
+setup_logging(config.config_file_name)
+target_metadata = Base.metadata
+
+
+def run_migrations_offline():
+    url = get_database_url()
+    context.configure(url=url, target_metadata=target_metadata, literal_binds=True)
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+def run_migrations_online():
+    settings = get_appsettings(config.config_file_name)
+    settings['sqlalchemy.url'] = get_database_url()
+    connectable = engine_from_config(settings, prefix='sqlalchemy.')
+
+    with connectable.connect() as connection:
+        context.configure(connection=connection, target_metadata=target_metadata)
+        with context.begin_transaction():
+            context.run_migrations()
+
+
+if context.is_offline_mode():
+    run_migrations_offline()
+else:
+    run_migrations_online()`}</CodeBlock>
 
           {calloutTroubleshooting(
             "Koneksi PostgreSQL, Port 5432, dan Alembic .env",
@@ -501,7 +531,7 @@ if not url:
                 <strong>Port 5432 bentrok saat menjalankan Docker:</strong> Artinya PostgreSQL lokal sudah memakai port 5432. Hentikan service lokal, atau ubah port mapping Docker menjadi <code>-p 5433:5432</code> dan set <code>DB_PORT=5433</code> di <code>.env</code>.
               </li>
               <li>
-                <strong>Alembic tetap memakai SQLite (tidak membaca <code>.env</code>):</strong> Periksa file <code>development.ini</code>; jika baris <code>sqlalchemy.url = sqlite:///...</code> masih aktif, komentari baris tersebut dengan <code>#</code> agar kondisi <code>if not url:</code> di <code>alembic/env.py</code> mengeksekusi koneksi dari <code>.env</code>.
+                <strong>Alembic tetap memakai SQLite:</strong> Pastikan <code>run_migrations_online()</code> di <code>products_api/alembic/env.py</code> benar-benar menimpa <code>settings[&apos;sqlalchemy.url&apos;] = get_database_url()</code> dan file <code>.env</code> berada di folder root yang sama dengan <code>development.ini</code>.
               </li>
             </ul>
           )}
@@ -511,7 +541,7 @@ if not url:
             "Verifikasi Database PostgreSQL & Konfigurasi .env",
             <div>
               <p>Pastikan database <code>products_api_db</code> sudah tercatat di server PostgreSQL dan dapat diakses:</p>
-              <CodeBlock language="bash" filename="Terminal">{`psql -U postgres -d products_api_db -c "SELECT current_database();"`}</CodeBlock>
+              <CodeBlock language="bash" filename="Terminal">{`psql -U postgres -h localhost -d products_api_db -c "SELECT current_database();"`}</CodeBlock>
               <p style={{ marginTop: "0.5rem" }}>
                 Output terminal yang diharapkan menampilkan satu baris berisi <code>products_api_db</code> tanpa error autentikasi.
               </p>
@@ -522,8 +552,8 @@ if not url:
             "Langkah 2: Konfigurasi Database",
             <ul style={{ margin: "0.25rem 0 0 1rem" }}>
               <li>Menyimpan kredensial PostgreSQL secara terpisah di file <code>.env</code> agar tidak ter-hardcode di kode sumber.</li>
-              <li>Mengatur <code>products_api/__init__.py</code> agar otomatis memuat <code>.env</code>, mendaftarkan JSON renderer, header CORS (termasuk preflight <code>OPTIONS</code>), dan integrasi <code>pyramid_marshmallow</code>.</li>
-              <li>Membuat database fisik <code>products_api_db</code> di PostgreSQL dan menghubungkan <code>alembic/env.py</code> ke variabel lingkungan yang sama.</li>
+              <li>Mengatur <code>products_api/__init__.py</code> agar memuat URL database dari <code>.env</code> (tanpa mengganggu SQLite in-memory milik <code>pytest</code>), mendaftarkan JSON renderer, serta header CORS (<code>NewResponse</code> dan rute preflight <code>OPTIONS</code>).</li>
+              <li>Membuat database fisik <code>products_api_db</code> di PostgreSQL dan memastikan <code>alembic/env.py</code> menimpa <code>settings[&apos;sqlalchemy.url&apos;]</code> saat migrasi online maupun offline.</li>
             </ul>
           )}
         </section>
@@ -555,11 +585,15 @@ Base = declarative_base(metadata=metadata)`}</CodeBlock>
 
           <h4>3.2 Base Model Abstrak (<code>products_api/models/base.py</code>)</h4>
           <p>
-            Buat file baru <code>products_api/models/base.py</code> agar seluruh model di proyek otomatis mewarisi kolom <code>id</code>, <code>created_at</code>, <code>updated_at</code>, dan method <code>to_dict()</code>:
+            Buat file baru <code>products_api/models/base.py</code> agar seluruh model di proyek otomatis mewarisi kolom <code>id</code>, <code>created_at</code>, dan <code>updated_at</code> dengan timestamp UTC modern (bebas warning depresiasi di Python 3.12+):
           </p>
-          <CodeBlock language="python" filename="products_api/models/base.py">{`from datetime import datetime
+          <CodeBlock language="python" filename="products_api/models/base.py">{`from datetime import datetime, timezone
 from sqlalchemy import Column, DateTime, Integer
 from .meta import Base
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
 
 
 class BaseModel(Base):
@@ -567,15 +601,8 @@ class BaseModel(Base):
     __abstract__ = True
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-    def to_dict(self):
-        """Convert model to dictionary."""
-        return {
-            column.name: getattr(self, column.name)
-            for column in self.__table__.columns
-        }`}</CodeBlock>
+    created_at = Column(DateTime, default=utc_now)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)`}</CodeBlock>
 
           <h4>3.3 Model Product (<code>products_api/models/product.py</code>)</h4>
           <p>Buat file baru <code>products_api/models/product.py</code> untuk mendefinisikan tabel <code>products</code>:</p>
@@ -596,11 +623,14 @@ class Product(BaseModel):
     def __repr__(self):
         return f"<Product(name='{self.name}', sku='{self.sku}')>"`}</CodeBlock>
 
-          <h4>3.4 Registrasi Model &amp; Session Factory (<code>products_api/models/__init__.py</code>)</h4>
+          <h4>3.4 Registrasi Model, Helper URL Database &amp; Session Factory (<code>products_api/models/__init__.py</code>)</h4>
           <p>
-            Perbarui <code>products_api/models/__init__.py</code> agar model <code>Product</code> diimpor sebelum <code>configure_mappers()</code> dan setiap request HTTP mendapatkan <code>request.dbsession</code> yang dikelola oleh <code>pyramid_tm</code>:
+            Perbarui <code>products_api/models/__init__.py</code> agar model <code>Product</code> diimpor sebelum <code>configure_mappers()</code>, menyediakan helper <code>get_database_url()</code> berbasis <code>URL.create</code> (aman untuk password dengan karakter khusus seperti <code>@</code> atau <code>#</code>), serta menyuntikkan <code>request.dbsession</code> di setiap request HTTP:
           </p>
-          <CodeBlock language="python" filename="products_api/models/__init__.py">{`from sqlalchemy import engine_from_config
+          <CodeBlock language="python" filename="products_api/models/__init__.py">{`import os
+from dotenv import load_dotenv
+from sqlalchemy import engine_from_config
+from sqlalchemy.engine import URL
 from sqlalchemy.orm import sessionmaker, configure_mappers
 import zope.sqlalchemy
 
@@ -609,6 +639,20 @@ from .product import Product  # noqa: F401
 
 # Run configure_mappers after defining all models
 configure_mappers()
+
+
+def get_database_url() -> str:
+    """Build PostgreSQL connection URL safely from .env variables."""
+    load_dotenv()
+    url = URL.create(
+        drivername='postgresql',
+        username=os.getenv('DB_USER', 'postgres'),
+        password=os.getenv('DB_PASSWORD', 'postgres'),
+        host=os.getenv('DB_HOST', 'localhost'),
+        port=int(os.getenv('DB_PORT', '5432')),
+        database=os.getenv('DB_NAME', 'products_api_db'),
+    )
+    return url.render_as_string(hide_password=False)
 
 
 def get_engine(settings, prefix='sqlalchemy.'):
@@ -646,6 +690,13 @@ def includeme(config):
         reify=True,
     )`}</CodeBlock>
 
+          {calloutInfo(
+            "Bersihkan File Contoh Bawaan Cookiecutter",
+            <p>
+              Karena kita mengganti model contoh <code>MyModel</code> dengan <code>Product</code>, hapus file bawaan <code>products_api/models/mymodel.py</code> dan ubah <code>products_api/views/default.py</code> agar tidak lagi mengakses <code>models.MyModel</code> (cukup kembalikan <code>{`{'status': 'ok', 'service': 'ProductsAPI'}`}</code> dengan <code>renderer=&apos;json&apos;</code>). Langkah ini mencegah error <code>AttributeError</code> saat <code>pytest</code> atau halaman <code>/</code> dijalankan.
+            </p>
+          )}
+
           {stepRecap(
             "Langkah 3: Pembuatan Model Data",
             <ul style={{ margin: "0.25rem 0 0 1rem" }}>
@@ -674,7 +725,7 @@ alembic -c development.ini revision --autogenerate -m "Create product model"
 alembic -c development.ini upgrade head
 
 # 3. Verifikasi tabel products sudah terbentuk
-psql -U postgres -d products_api_db -c "\\dt"`}</CodeBlock>
+psql -U postgres -h localhost -d products_api_db -c "\\dt"`}</CodeBlock>
 
           <h4>4.2 Contoh File Migrasi yang Dihasilkan</h4>
           <p>
@@ -717,33 +768,27 @@ def downgrade():
     op.drop_table('products')`}</CodeBlock>
 
           <h4>4.3 Membuat Script Seeding Data Awal (<code>products_api/scripts/initialize_db.py</code>)</h4>
-          <p>Perbarui isi <code>products_api/scripts/initialize_db.py</code> untuk menambahkan 2 produk contoh ke tabel <code>products</code>:</p>
-          <CodeBlock language="python" filename="products_api/scripts/initialize_db.py">{`import os
-import transaction
-from dotenv import load_dotenv
+          <p>Perbarui isi <code>products_api/scripts/initialize_db.py</code> untuk menambahkan 2 produk contoh ke tabel <code>products</code> secara idempoten (aman jika dijalankan lebih dari sekali tanpa error duplikat SKU):</p>
+          <CodeBlock language="python" filename="products_api/scripts/initialize_db.py">{`import transaction
 from pyramid.paster import get_appsettings, setup_logging
 from sqlalchemy import engine_from_config
 
-from ..models import get_session_factory, get_tm_session
+from ..models import get_database_url, get_session_factory, get_tm_session
 from ..models.product import Product
 
 
 def main():
-    load_dotenv()
     config_uri = 'development.ini'
     setup_logging(config_uri)
     settings = get_appsettings(config_uri)
-    settings['sqlalchemy.url'] = (
-        f"postgresql://{os.getenv('DB_USER')}:{os.getenv('DB_PASSWORD')}"
-        f"@{os.getenv('DB_HOST')}:{os.getenv('DB_PORT')}/{os.getenv('DB_NAME')}"
-    )
+    settings['sqlalchemy.url'] = get_database_url()
 
     engine = engine_from_config(settings, 'sqlalchemy.')
     session_factory = get_session_factory(engine)
 
     with transaction.manager:
         dbsession = get_tm_session(session_factory, transaction.manager)
-        products = [
+        seed_products = [
             Product(
                 name='Laptop Premium',
                 description='High performance laptop',
@@ -759,7 +804,9 @@ def main():
                 is_active=True,
             ),
         ]
-        dbsession.add_all(products)
+        for item in seed_products:
+            if not dbsession.query(Product).filter_by(sku=item.sku).first():
+                dbsession.add(item)
 
 
 if __name__ == '__main__':
@@ -773,8 +820,8 @@ if __name__ == '__main__':
             "Verifikasi Tabel & Data Awal di PostgreSQL",
             <div>
               <p>Jalankan query berikut untuk memastikan tabel <code>products</code> beserta 2 data seeding sudah tersimpan:</p>
-              <CodeBlock language="bash" filename="Terminal">{`psql -U postgres -d products_api_db -c "\\dt"
-psql -U postgres -d products_api_db -c "SELECT id, name, sku, price, is_active FROM products;"`}</CodeBlock>
+              <CodeBlock language="bash" filename="Terminal">{`psql -U postgres -h localhost -d products_api_db -c "\\dt"
+psql -U postgres -h localhost -d products_api_db -c "SELECT id, name, sku, price, is_active FROM products;"`}</CodeBlock>
               <p style={{ marginTop: "0.5rem" }}>
                 Output <code>\dt</code> harus menampilkan tabel <code>alembic_version</code> dan <code>products</code>, sementara hasil <code>SELECT</code> menampilkan 2 baris: <strong>Laptop Premium (LP1001)</strong> dan <strong>Smartphone Pro (SP2002)</strong>.
               </p>
@@ -819,6 +866,7 @@ touch products_api/schemas/product.py`,
                 code: `# Windows (PowerShell)
 New-Item -ItemType Directory -Force -Path products_api/schemas
 New-Item -ItemType File -Force -Path products_api/schemas/__init__.py, products_api/schemas/product.py`,
+                note: "Perintah New-Item khusus PowerShell. Jika memakai CMD atau ingin cara paling mudah di semua OS, buat folder dan file langsung lewat Explorer VS Code.",
               },
             ]}
           />
@@ -897,6 +945,7 @@ touch products_api/services/product.py`,
                 code: `# Windows (PowerShell)
 New-Item -ItemType Directory -Force -Path products_api/services
 New-Item -ItemType File -Force -Path products_api/services/__init__.py, products_api/services/product.py`,
+                note: "Perintah New-Item khusus PowerShell. Jika memakai CMD atau ingin cara paling mudah di semua OS, buat folder dan file langsung lewat Explorer VS Code.",
               },
             ]}
           />
@@ -978,7 +1027,7 @@ class ProductService:
     """Configure routes."""
     config.add_route('home', '/')
     config.add_route('api_v1.products', '/api/v1/products')
-    config.add_route('api_v1.product', '/api/v1/products/{id}')`}</CodeBlock>
+    config.add_route('api_v1.product', r'/api/v1/products/{id:\\d+}')`}</CodeBlock>
 
           <h4>7.2 Membuat Views Produk (<code>products_api/views/product.py</code>)</h4>
           <p>Buat file baru <code>products_api/views/product.py</code> yang mengimplementasikan kelima endpoint CRUD:</p>
@@ -1005,9 +1054,14 @@ def get_products(request):
 @view_config(route_name='api_v1.products', request_method='POST', renderer='json')
 def create_product(request):
     """Create a new product."""
+    try:
+        payload = request.json_body
+    except ValueError:
+        raise HTTPBadRequest(json={'errors': {'body': ['Invalid JSON payload']}})
+
     schema = ProductCreateSchema()
     try:
-        product_data = schema.load(request.json_body)
+        product_data = schema.load(payload)
     except ValidationError as err:
         raise HTTPBadRequest(json={'errors': err.messages})
 
@@ -1040,9 +1094,14 @@ def update_product(request):
     if not product or not product.is_active:
         raise HTTPNotFound()
 
+    try:
+        payload = request.json_body
+    except ValueError:
+        raise HTTPBadRequest(json={'errors': {'body': ['Invalid JSON payload']}})
+
     schema = ProductUpdateSchema()
     try:
-        update_data = schema.load(request.json_body)
+        update_data = schema.load(payload)
     except ValidationError as err:
         raise HTTPBadRequest(json={'errors': err.messages})
 
@@ -1077,7 +1136,7 @@ from .product import (
 
           <h4>7.4 Handler Preflight CORS (<code>products_api/views/cors.py</code>)</h4>
           <p>
-            Buat file <code>products_api/views/cors.py</code> untuk menangani permintaan <code>OPTIONS</code> dari browser sebelum request <code>POST</code>, <code>PUT</code>, atau <code>DELETE</code> lintas origin (misal dari React di <code>localhost:3000</code> ke Pyramid di <code>localhost:6543</code>):
+            Buat file <code>products_api/views/cors.py</code> untuk menangani permintaan <code>OPTIONS</code> dari browser sebelum request <code>POST</code>, <code>PUT</code>, atau <code>DELETE</code> lintas origin (misal dari React Vite di <code>localhost:5173</code> ke Pyramid di <code>localhost:6543</code>):
           </p>
           <CodeBlock language="python" filename="products_api/views/cors.py">{`from pyramid.view import view_config
 
@@ -1211,25 +1270,32 @@ curl -X DELETE http://localhost:6543/api/v1/products/1`,
                 id: "windows",
                 label: "Windows (PowerShell)",
                 filename: "PowerShell (Windows)",
-                code: `# Jalankan aplikasi Pyramid
+                code: `# Jalankan aplikasi Pyramid di terminal pertama
 pserve development.ini
 
-# 1. GET semua produk
-curl.exe -X GET http://localhost:6543/api/v1/products
+# 1. GET semua produk (jalankan di terminal PowerShell kedua)
+Invoke-RestMethod -Method Get -Uri http://localhost:6543/api/v1/products
 
 # 2. POST membuat produk baru
-curl.exe -X POST http://localhost:6543/api/v1/products \`
-  -H "Content-Type: application/json" \`
-  -d "{\\"name\\":\\"New Product\\",\\"description\\":\\"A great new product\\",\\"price\\":99.99,\\"sku\\":\\"NP1234\\",\\"is_active\\":true}"
+$createBody = @{
+  name = "New Product"
+  description = "A great new product"
+  price = 99.99
+  sku = "NP1234"
+  is_active = $true
+} | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:6543/api/v1/products -ContentType "application/json" -Body $createBody
 
 # 3. PUT update produk
-curl.exe -X PUT http://localhost:6543/api/v1/products/1 \`
-  -H "Content-Type: application/json" \`
-  -d "{\\"name\\":\\"Updated Product Name\\",\\"price\\":109.99}"
+$updateBody = @{
+  name = "Updated Product Name"
+  price = 109.99
+} | ConvertTo-Json
+Invoke-RestMethod -Method Put -Uri http://localhost:6543/api/v1/products/1 -ContentType "application/json" -Body $updateBody
 
 # 4. DELETE (soft delete) produk
-curl.exe -X DELETE http://localhost:6543/api/v1/products/1`,
-                note: "Di PowerShell gunakan curl.exe agar tidak memanggil alias Invoke-WebRequest.",
+Invoke-RestMethod -Method Delete -Uri http://localhost:6543/api/v1/products/1`,
+                note: "Invoke-RestMethod + ConvertTo-Json berjalan konsisten di PowerShell 5.1 (bawaan Windows 10/11) maupun PowerShell 7+ tanpa masalah escaping tanda kutip JSON.",
               },
             ]}
           />
@@ -1255,8 +1321,10 @@ def test_product_model(dbsession):
     assert product.created_at is not None
     assert product.is_active is True`}</CodeBlock>
 
-          <p>Jalankan suite pengujian dengan <code>pytest</code> dari root folder proyek:</p>
-          <CodeBlock language="bash" filename="Terminal">{`pytest`}</CodeBlock>
+          <p>
+            Jalankan file unit test produk dengan <code>pytest</code> dari root folder proyek (hapus juga file test template <code>tests/test_views.py</code> dan <code>tests/test_functional.py</code> yang masih merujuk <code>MyModel</code> jika ingin menjalankan <code>pytest</code> secara menyeluruh):
+          </p>
+          <CodeBlock language="bash" filename="Terminal">{`pytest tests/test_products.py`}</CodeBlock>
 
           {calloutCheckpoint(
             "Langkah 8",
@@ -1297,34 +1365,45 @@ def test_product_model(dbsession):
               Bagian bonus ini menghubungkan frontend <strong>React</strong> (menggunakan JavaScript/JSX murni, <code>react-router-dom</code>, Tailwind CSS, dan Fetch API) dengan backend Pyramid yang sudah berjalan di <code>http://localhost:6543</code>.
             </p>
 
-            <h3>1. Persiapan Lingkungan React &amp; Tailwind CSS</h3>
-            <p>Buka terminal baru di luar folder backend, lalu inisialisasi proyek React:</p>
-            <CodeBlock language="bash" filename="Terminal">{`npx create-react-app products-frontend
+            <h3>1. Persiapan Lingkungan React (Vite) &amp; Tailwind CSS</h3>
+            <p>
+              Buka terminal baru di luar folder backend, lalu inisialisasi proyek React modern menggunakan <strong>Vite</strong> dan plugin Tailwind CSS v4 (berjalan lancar di Node.js 20/22 lintas OS):
+            </p>
+            <CodeBlock language="bash" filename="Terminal">{`npm create vite@latest products-frontend -- --template react
 cd products-frontend
-npm install react-router-dom axios tailwindcss
-npx tailwindcss init -p`}</CodeBlock>
+npm install
+npm install react-router-dom tailwindcss @tailwindcss/vite`}</CodeBlock>
+
+            <p>Aktifkan plugin Tailwind di <code>vite.config.js</code> dan muat Tailwind di <code>src/index.css</code>:</p>
+            <CodeBlock language="javascript" filename="vite.config.js">{`import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+});`}</CodeBlock>
+
+            <CodeBlock language="css" filename="src/index.css">{`@import "tailwindcss";`}</CodeBlock>
 
             <h4>Struktur Folder <code>src/</code></h4>
             <CodeBlock language="text" filename="Struktur Folder src/">{`src/
 ├── api/
 │   └── productApi.js
 ├── components/
-│   ├── product/
-│   │   ├── ProductItem.jsx
-│   │   └── ProductList.jsx
-│   └── ui/
-│       ├── Button.jsx
-│       └── Card.jsx
+│   └── product/
+│       ├── ProductItem.jsx
+│       └── ProductList.jsx
 ├── pages/
 │   ├── ProductDetailPage.jsx
 │   ├── ProductFormPage.jsx
 │   └── ProductListPage.jsx
-└── App.jsx`}</CodeBlock>
+├── App.jsx
+└── index.css`}</CodeBlock>
 
             {stepRecap(
-              "Bonus Tahap 1: Setup React & Struktur Folder",
+              "Bonus Tahap 1: Setup React (Vite) & Tailwind CSS",
               <p>
-                Kita menyiapkan proyek frontend React terpisah lengkap dengan <code>react-router-dom</code> untuk navigasi antar halaman serta Tailwind CSS untuk styling komponen CRUD.
+                Kita menyiapkan proyek frontend React berbasis Vite lengkap dengan <code>react-router-dom</code> untuk navigasi antar halaman serta plugin <code>@tailwindcss/vite</code> agar seluruh class utilitas Tailwind langsung aktif saat menjalankan <code>npm run dev</code>.
               </p>
             )}
 
@@ -1334,11 +1413,23 @@ npx tailwindcss init -p`}</CodeBlock>
             </p>
             <CodeBlock language="javascript" filename="src/api/productApi.js">{`const API_BASE_URL = 'http://localhost:6543/api/v1';
 
+async function parseErrorMessage(response, fallback) {
+  try {
+    const errorData = await response.json();
+    if (errorData && errorData.errors) {
+      return JSON.stringify(errorData.errors);
+    }
+  } catch {
+    // Fallback when server returns non-JSON error (e.g. HTML 500)
+  }
+  return \`\${fallback} (HTTP \${response.status})\`;
+}
+
 export const productApi = {
   async getAll() {
     const response = await fetch(\`\${API_BASE_URL}/products\`);
     if (!response.ok) {
-      throw new Error('Failed to fetch products');
+      throw new Error(\`Failed to fetch products (HTTP \${response.status})\`);
     }
     return response.json();
   },
@@ -1346,7 +1437,7 @@ export const productApi = {
   async getById(id) {
     const response = await fetch(\`\${API_BASE_URL}/products/\${id}\`);
     if (!response.ok) {
-      throw new Error(\`Failed to fetch product with id \${id}\`);
+      throw new Error(\`Failed to fetch product with id \${id} (HTTP \${response.status})\`);
     }
     return response.json();
   },
@@ -1361,10 +1452,7 @@ export const productApi = {
     });
 
     if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(
-        errorData.errors ? JSON.stringify(errorData.errors) : 'Failed to create product'
-      );
+      throw new Error(await parseErrorMessage(response, 'Failed to create product'));
     }
     return response.json();
   },
@@ -1379,10 +1467,7 @@ export const productApi = {
     });
 
     if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(
-        errorData.errors ? JSON.stringify(errorData.errors) : 'Failed to update product'
-      );
+      throw new Error(await parseErrorMessage(response, 'Failed to update product'));
     }
     return response.json();
   },
@@ -1393,7 +1478,7 @@ export const productApi = {
     });
 
     if (!response.ok) {
-      throw new Error(\`Failed to delete product with id \${id}\`);
+      throw new Error(\`Failed to delete product with id \${id} (HTTP \${response.status})\`);
     }
   },
 };`}</CodeBlock>
@@ -1475,7 +1560,7 @@ import ProductItem from './ProductItem';
 
 const ProductList = ({ products, onDelete }) => {
   return (
-    <div className="bg-white shadow-md rounded-lg overflow-hidden">
+    <div className="bg-white shadow-md rounded-lg overflow-x-auto">
       <table className="min-w-full">
         <thead className="bg-gray-100">
           <tr>
@@ -1679,7 +1764,7 @@ const ProductFormPage = () => {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
-    price: 0,
+    price: '',
     sku: '',
     is_active: true,
   });
@@ -1697,7 +1782,7 @@ const ProductFormPage = () => {
         setFormData({
           name: product.name,
           description: product.description || '',
-          price: product.price,
+          price: String(product.price),
           sku: product.sku,
           is_active: product.is_active,
         });
@@ -1715,12 +1800,7 @@ const ProductFormPage = () => {
     const { name, value, type, checked } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]:
-        type === 'checkbox'
-          ? checked
-          : name === 'price'
-          ? parseFloat(value) || 0
-          : value,
+      [name]: type === 'checkbox' ? checked : value,
     }));
 
     if (validationErrors[name]) {
@@ -1733,9 +1813,12 @@ const ProductFormPage = () => {
 
   const validate = () => {
     const errors = {};
+    const numericPrice = parseFloat(formData.price);
 
     if (!formData.name) errors.name = 'Name is required';
-    if (formData.price <= 0) errors.price = 'Price must be greater than 0';
+    if (Number.isNaN(numericPrice) || numericPrice <= 0) {
+      errors.price = 'Price must be greater than 0';
+    }
     if (!isEditMode && !formData.sku) errors.sku = 'SKU is required';
 
     if (formData.name && formData.name.length < 2) {
@@ -1763,11 +1846,15 @@ const ProductFormPage = () => {
     setError(null);
 
     try {
+      const payload = {
+        ...formData,
+        price: parseFloat(formData.price),
+      };
       if (isEditMode) {
-        const { sku, ...updateData } = formData;
+        const { sku, ...updateData } = payload;
         await productApi.update(parseInt(id, 10), updateData);
       } else {
-        await productApi.create(formData);
+        await productApi.create(payload);
       }
       navigate('/products');
     } catch (err) {
@@ -1881,7 +1968,6 @@ const ProductFormPage = () => {
               type="text"
               value={formData.sku}
               onChange={handleChange}
-              disabled={isEditMode}
               className={\`shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none \${
                 validationErrors.sku ? 'border-red-500' : ''
               }\`}
@@ -1965,7 +2051,7 @@ export default App;`}</CodeBlock>
             {calloutTroubleshooting(
               "Integrasi Frontend React ke Backend Pyramid",
               <p>
-                Pastikan server Pyramid sedang aktif di <code>http://localhost:6543</code> sebelum menjalankan <code>npm start</code> di folder <code>products-frontend</code>. Jika browser menampilkan error CORS pada console, periksa kembali apakah <code>add_cors_headers_response_callback</code> (subscriber <code>NewResponse</code>) dan route <code>OPTIONS</code> di <code>products_api/__init__.py</code> sudah terdaftar.
+                Pastikan server Pyramid sedang aktif di <code>http://localhost:6543</code> sebelum menjalankan <code>npm run dev</code> di folder <code>products-frontend</code> (Vite berjalan di <code>http://localhost:5173</code>). Jika browser menampilkan error CORS pada console, periksa kembali apakah <code>add_cors_headers_response_callback</code> (subscriber <code>NewResponse</code>) dan route <code>OPTIONS</code> di <code>products_api/__init__.py</code> serta <code>views/cors.py</code> sudah terdaftar.
               </p>
             )}
 
