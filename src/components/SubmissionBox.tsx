@@ -65,8 +65,8 @@ export const SUBMISSION_CONFIG: Record<number, PertemuanConfig> = {
     ra: { url: "https://forms.gle/J1dJrxXPGy1dtSs58", openDate: "2026-11-12T00:00:00+07:00", deadline: "2026-11-25T23:59:00+07:00" },
   },
   7: {
-    rb: { url: "", openDate: "2099-01-01T00:00:00+07:00", deadline: "2099-01-01T23:59:00+07:00" },
-    ra: { url: "", openDate: "2099-01-01T00:00:00+07:00", deadline: "2099-01-01T23:59:00+07:00" },
+    rb: { url: "https://forms.gle/vHRXZQZJuExcxoiNA", openDate: "2026-11-26T00:00:00+07:00", deadline: "2026-12-09T23:59:00+07:00" },
+    ra: { url: "https://forms.gle/J1dJrxXPGy1dtSs58", openDate: "2026-11-26T00:00:00+07:00", deadline: "2026-12-09T23:59:00+07:00" },
   },
 };
 
