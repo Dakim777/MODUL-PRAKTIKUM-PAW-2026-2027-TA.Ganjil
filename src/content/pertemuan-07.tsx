@@ -664,9 +664,10 @@ DEBUG=true`}</CodeBlock>
 
           <h4>2.2 Memperbarui Entry Point <code>products_api/__init__.py</code></h4>
           <p>
-            Ganti isi <code>products_api/__init__.py</code> agar membaca URL PostgreSQL dari <code>.env</code> melalui helper aman <code>get_database_url()</code> (tanpa menimpa database SQLite in-memory milik <code>pytest</code>), serta memasang penanganan CORS untuk <em>preflight</em> <code>OPTIONS</code> dan setiap HTTP response (<code>NewResponse</code>). Handler <code>OPTIONS</code> akan ditemukan otomatis oleh <code>config.scan()</code> setelah <code>views/cors.py</code> dibuat pada Langkah 7:
+            Ganti isi <code>products_api/__init__.py</code> agar membaca URL PostgreSQL dari <code>.env</code> melalui helper aman <code>get_database_url()</code> saat menjalankan <code>development.ini</code>/<code>production.ini</code>, namun tetap mempertahankan konfigurasi SQLite milik <code>testing.ini</code> (<code>testing.sqlite</code> / <code>:memory:</code> / <code>dbengine</code>) saat <code>pytest</code> berjalan. Handler <code>OPTIONS</code> akan ditemukan otomatis oleh <code>config.scan()</code> setelah <code>views/cors.py</code> dibuat pada Langkah 7:
           </p>
-          <CodeBlock language="python" filename="products_api/__init__.py">{`from pyramid.config import Configurator
+          <CodeBlock language="python" filename="products_api/__init__.py">{`import os
+from pyramid.config import Configurator
 from pyramid.events import NewResponse
 from pyramid.renderers import JSON
 from .models import get_database_url
@@ -682,10 +683,21 @@ def add_cors_headers_response_callback(event):
     })
 
 
+def _is_testing_env(global_config, settings):
+    ini_file = os.path.basename(str((global_config or {}).get('__file__', '')))
+    current_url = str(settings.get('sqlalchemy.url', ''))
+    return (
+        'dbengine' in settings
+        or ini_file == 'testing.ini'
+        or 'testing.sqlite' in current_url
+        or ':memory:' in current_url
+    )
+
+
 def main(global_config, **settings):
     """This function returns a Pyramid WSGI application."""
-    # Pertahankan SQLite in-memory saat pytest menjalankan testing.ini
-    if not str(settings.get('sqlalchemy.url', '')).startswith('sqlite:///:memory:'):
+    # Jangan timpa koneksi SQLite milik testing.ini / pytest dengan PostgreSQL .env
+    if not _is_testing_env(global_config, settings):
         settings['sqlalchemy.url'] = get_database_url()
 
     with Configurator(settings=settings) as config:
@@ -748,9 +760,10 @@ docker run --name pg-products-api -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD
 
           <h4>2.4 Mengonfigurasi <code>products_api/alembic/env.py</code></h4>
           <p>
-            Template bawaan <code>pyramid-cookiecutter-starter</code> membaca pengaturan database dari <code>get_appsettings(config.config_file_name)</code> di dalam <code>run_migrations_online()</code>. Perbarui <code>products_api/alembic/env.py</code> agar menimpa <code>settings[&apos;sqlalchemy.url&apos;]</code> langsung menggunakan <code>get_database_url()</code> dari <code>.env</code>:
+            Template bawaan <code>pyramid-cookiecutter-starter</code> membaca pengaturan database dari <code>get_appsettings(config.config_file_name)</code>. Perbarui <code>products_api/alembic/env.py</code> agar menimpa <code>settings[&apos;sqlalchemy.url&apos;]</code> dengan <code>get_database_url()</code> saat memakai <code>development.ini</code>/<code>production.ini</code>, namun <strong>tetap memakai URL SQLite milik <code>testing.ini</code></strong> saat <code>pytest</code> menjalankan <code>alembic.command.stamp</code> dan <code>upgrade</code> sehingga database PostgreSQL development tidak ikut terganggu:
           </p>
-          <CodeBlock language="python" filename="products_api/alembic/env.py">{`from alembic import context
+          <CodeBlock language="python" filename="products_api/alembic/env.py">{`import os
+from alembic import context
 from pyramid.paster import get_appsettings, setup_logging
 from sqlalchemy import engine_from_config
 
@@ -758,12 +771,26 @@ from products_api.models import get_database_url
 from products_api.models.meta import Base
 
 config = context.config
-setup_logging(config.config_file_name)
+if config.config_file_name:
+    setup_logging(config.config_file_name)
 target_metadata = Base.metadata
 
 
+def _resolve_sqlalchemy_url(config_file_name, settings):
+    current_url = str(settings.get('sqlalchemy.url', ''))
+    is_testing = (
+        os.path.basename(config_file_name or '') == 'testing.ini'
+        or 'testing.sqlite' in current_url
+        or ':memory:' in current_url
+    )
+    if is_testing:
+        return current_url
+    return get_database_url()
+
+
 def run_migrations_offline():
-    url = get_database_url()
+    settings = get_appsettings(config.config_file_name)
+    url = _resolve_sqlalchemy_url(config.config_file_name, settings)
     context.configure(url=url, target_metadata=target_metadata, literal_binds=True)
     with context.begin_transaction():
         context.run_migrations()
@@ -771,7 +798,9 @@ def run_migrations_offline():
 
 def run_migrations_online():
     settings = get_appsettings(config.config_file_name)
-    settings['sqlalchemy.url'] = get_database_url()
+    settings['sqlalchemy.url'] = _resolve_sqlalchemy_url(
+        config.config_file_name, settings
+    )
     connectable = engine_from_config(settings, prefix='sqlalchemy.')
 
     with connectable.connect() as connection:
@@ -795,7 +824,7 @@ else:
                 <strong>Port 5432 bentrok saat menjalankan Docker:</strong> Artinya PostgreSQL lokal sudah memakai port 5432. Hentikan service lokal, atau ubah port mapping Docker menjadi <code>-p 5433:5432</code> dan set <code>DB_PORT=5433</code> di <code>.env</code>.
               </li>
               <li>
-                <strong>Alembic tetap memakai SQLite:</strong> Pastikan <code>run_migrations_online()</code> di <code>products_api/alembic/env.py</code> benar-benar menimpa <code>settings[&apos;sqlalchemy.url&apos;] = get_database_url()</code> dan file <code>.env</code> berada di folder root yang sama dengan <code>development.ini</code>.
+                <strong>Alembic tetap memakai SQLite saat menjalankan <code>development.ini</code>:</strong> Pastikan <code>run_migrations_online()</code> di <code>products_api/alembic/env.py</code> memanggil <code>_resolve_sqlalchemy_url(...)</code> dan file <code>.env</code> berada di folder root yang sama dengan <code>development.ini</code>.
               </li>
             </ul>
           )}
@@ -816,8 +845,8 @@ else:
             "Langkah 2: Konfigurasi Database",
             <ul style={{ margin: "0.25rem 0 0 1rem" }}>
               <li>Menyimpan kredensial PostgreSQL secara terpisah di file <code>.env</code> agar tidak ter-hardcode di kode sumber.</li>
-              <li>Mengatur <code>products_api/__init__.py</code> agar memuat URL database dari <code>.env</code> (tanpa mengganggu SQLite in-memory milik <code>pytest</code>), mendaftarkan JSON renderer, serta header CORS (<code>NewResponse</code> dan rute preflight <code>OPTIONS</code>).</li>
-              <li>Membuat database fisik <code>products_api_db</code> di PostgreSQL dan memastikan <code>alembic/env.py</code> menimpa <code>settings[&apos;sqlalchemy.url&apos;]</code> saat migrasi online maupun offline.</li>
+              <li>Mengatur <code>products_api/__init__.py</code> agar memuat URL PostgreSQL dari <code>.env</code> untuk development/production tanpa menimpa SQLite milik <code>testing.ini</code> (<code>testing.sqlite</code> / <code>dbengine</code>), serta mendaftarkan JSON renderer dan header CORS.</li>
+              <li>Membuat database fisik <code>products_api_db</code> di PostgreSQL dan memastikan <code>alembic/env.py</code> memilih PostgreSQL untuk <code>development.ini</code> sekaligus menjaga migrasi <code>pytest</code> tetap terisolasi pada <code>testing.ini</code>.</li>
             </ul>
           )}
         </section>
@@ -889,7 +918,7 @@ class Product(BaseModel):
 
           <h4>3.4 Registrasi Model, Helper URL Database &amp; Session Factory (<code>products_api/models/__init__.py</code>)</h4>
           <p>
-            Perbarui <code>products_api/models/__init__.py</code> agar model <code>Product</code> diimpor sebelum <code>configure_mappers()</code>, menyediakan helper <code>get_database_url()</code> berbasis <code>URL.create</code> (aman untuk password dengan karakter khusus seperti <code>@</code> atau <code>#</code>), serta menyuntikkan <code>request.dbsession</code> di setiap request HTTP:
+            Perbarui <code>products_api/models/__init__.py</code> agar model <code>Product</code> diimpor sebelum <code>configure_mappers()</code>, menyediakan helper <code>get_database_url()</code> berbasis <code>URL.create</code> (aman untuk password dengan karakter khusus seperti <code>@</code> atau <code>#</code>), mendukung injeksi <code>dbengine</code> dari <code>tests/conftest.py</code> saat testing, serta menyuntikkan <code>request.dbsession</code> di setiap request HTTP:
           </p>
           <CodeBlock language="python" filename="products_api/models/__init__.py">{`import os
 from dotenv import load_dotenv
@@ -944,7 +973,8 @@ def includeme(config):
     config.include('pyramid_tm')
     config.include('pyramid_retry')
 
-    engine = get_engine(settings)
+    # Gunakan dbengine yang disuntikkan oleh tests/conftest.py saat pytest berjalan
+    engine = settings.get('dbengine') or get_engine(settings)
     session_factory = get_session_factory(engine)
     config.registry['dbsession_factory'] = session_factory
 
@@ -1589,6 +1619,18 @@ def test_product_model(dbsession):
             Jalankan file unit test produk dengan <code>pytest</code> dari root folder proyek (hapus juga file test template <code>tests/test_views.py</code> dan <code>tests/test_functional.py</code> yang masih merujuk <code>MyModel</code> jika ingin menjalankan <code>pytest</code> secara menyeluruh):
           </p>
           <CodeBlock language="bash" filename="Terminal">{`pytest tests/test_products.py`}</CodeBlock>
+
+          {calloutTroubleshooting(
+            "Error DuplicateTable saat Menjalankan pytest",
+            <ul style={{ margin: "0.25rem 0 0 1rem" }}>
+              <li>
+                <strong><code>DuplicateTable: relation &quot;products&quot; already exists</code>:</strong> Error ini terjadi jika <code>alembic/env.py</code> atau <code>products_api/__init__.py</code> menimpa URL <code>testing.ini</code> (<code>testing.sqlite</code>) dengan PostgreSQL dari <code>.env</code>, sehingga <code>alembic.command.stamp(..., &apos;base&apos;, purge=True)</code> di <code>tests/conftest.py</code> malah menghapus histori migrasi PostgreSQL development.
+              </li>
+              <li>
+                <strong>Cara memperbaiki:</strong> Pastikan ketiga file (<code>products_api/__init__.py</code>, <code>products_api/alembic/env.py</code>, dan <code>products_api/models/__init__.py</code> dengan <code>settings.get(&apos;dbengine&apos;) or get_engine(settings)</code>) sudah sesuai kode terbaru di Langkah 2 dan Langkah 3. Jika histori <code>alembic_version</code> PostgreSQL sempat terhapus sebelumnya, sinkronkan kembali dengan <code>alembic -c development.ini stamp head</code> lalu jalankan ulang <code>pytest tests/test_products.py</code>.
+              </li>
+            </ul>
+          )}
 
           {calloutCheckpoint(
             "Langkah 8",
